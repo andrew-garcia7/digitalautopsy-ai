@@ -1,0 +1,109 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects Project[]
+  analyses Analysis[]
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  techStack   String?
+  timeline    String?
+  status      String   @default("pending") // pending, analyzing, completed, failed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  files     File[]
+  analyses  Analysis[]
+}
+
+model File {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  filename  String
+  fileType  String   // error_log, git_commits, meeting_notes, retrospective
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+}
+
+enum IssueCategory {
+  TECHNICAL
+  PROCESS
+  COMMUNICATION
+  MANAGEMENT
+  RESOURCE
+}
+
+model Analysis {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Step 1: Signal Extraction
+  warningSignals Json? // Array of extracted signals
+
+  // Step 2: Categorization
+  categorizedIssues Json? // Issues grouped by category
+
+  // Step 3: Timeline
+  timeline Json? // Chronological events
+
+  // Step 4: Root Causes
+  rootCauses Json? // Top 3 root causes with explanations
+
+  // Step 5: Failure Score
+  failureScore Int? // 0-100
+
+  // Step 6: AI Report
+  aiReport String? @db.Text
+
+  // Metadata
+  status    String   @default("processing") // processing, completed, failed
+  error     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AICallLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  projectId String?
+  step      String   // signal_extraction, categorization, timeline, root_cause, failure_score, report
+  prompt    String   @db.Text
+  response  String?  @db.Text
+  tokens    Int?
+  cost      Float?
+  error     String?
+  createdAt DateTime @default(now())
+}
+
